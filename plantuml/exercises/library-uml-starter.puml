@@ -20,6 +20,14 @@ hide empty members
 ' (Putting the parent/interface on the LEFT of the arrow keeps it on top, which
 '  is the convention used in these notes.)
 
+interface Borrowable {
+  + getLoanPeriodWeeks() : int
+  + isOnLoan() : boolean
+  + borrow(member : Member) : void
+  + returnItem() : void
+  + addHold(hold : Hold) : void
+}
+
 abstract class Item {
   - title : String
   - catalogueNumber : String
@@ -27,19 +35,80 @@ abstract class Item {
   + getCatalogueNumber() : String
 }
 
-' TODO: add boxes for Book and DVD. What differs between them — a whole class,
-'       or just the value of a loan-period field?
+' Book (3 weeks) and DVD (1 week) differ only in loanPeriodWeeks;
+' BorrowableItem factors out their shared loan/hold state and behaviour,
+' while ReferenceItem extends Item without realizing Borrowable.
+abstract class BorrowableItem {
+  - loanPeriodWeeks : int
+  - onLoan : boolean
+  - holds : List<Hold>
+  + getLoanPeriodWeeks() : int
+  + isOnLoan() : boolean
+  + borrow(member : Member) : void
+  + returnItem() : void
+  + addHold(hold : Hold) : void
+}
 
-' TODO: reference-only items cannot be borrowed at all. Decide how to say that
-'       in the diagram: a subclass, or an interface (e.g. "Borrowable") that
-'       only some items realize?
+class Book {
+}
 
-' TODO: add Member and Librarian. What do they have in common? Add the common
-'       supertype if you think one is warranted.
+class DVD {
+}
 
-' TODO: add whatever represents a hold, and connect it to the classes that need
-'       to know about it.
+class ReferenceItem {
+}
 
-' TODO: add the arrows between all of your types.
+' Common supertype for library users (assuming librarians also log in).
+abstract class User {
+  - name : String
+  + {abstract} logIn() : boolean
+}
+
+class Member {
+  - memberNumber : String
+  - lateFee : double
+  - holds : List<Hold>
+  + logIn() : boolean
+  + borrowItem(item : Borrowable) : void
+  + placeHold(item : Borrowable) : Hold
+  + waiveFee() : void
+}
+
+class Librarian {
+  - staffId : String
+  + logIn() : boolean
+  + addItem(catalogue : Catalogue, item : Item) : void
+  + waiveLateFee(member : Member) : void
+}
+
+class Catalogue {
+  - items : List<Item>
+  + addItem(item : Item) : void
+  + findItem(catalogueNumber : String) : Item
+}
+
+class Hold {
+  - member : Member
+  - item : Borrowable
+  - placedDate : LocalDate
+  + getMember() : Member
+  + getItem() : Borrowable
+}
+
+Item <|-- BorrowableItem
+Item <|-- ReferenceItem
+Borrowable <|.. BorrowableItem
+BorrowableItem <|-- Book
+BorrowableItem <|-- DVD
+
+User <|-- Member
+User <|-- Librarian
+
+Catalogue o-- "*" Item : contains
+Member "1" -- "*" Hold : places
+BorrowableItem o-- "*" Hold : queues
+Hold --> "1" Borrowable : for
+Librarian ..> Catalogue : adds items to
+Librarian ..> Member : waives late fee
 
 @enduml
